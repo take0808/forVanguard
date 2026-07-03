@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ヴァンガード パワー計算ツール (グレード可視化・RG対応版)</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --attack-accent: #ff4d4d;
+            --attack-bg: #2a1414;
+            --defense-accent: #3399ff;
+            --defense-bg: #141f30;
+            --neutral-bg: #222222;
+            --btn-bg: #333333;
+            --btn-hover: #444444;
+            --power-color: #ff3333;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 15px;
+            min-height: 100vh;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #333;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        h1 {
+            font-size: 1.4rem;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-reset {
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .btn-reset-add {
+            background-color: #cc6633;
+        }
+        .btn-reset-add:hover {
+            background-color: #e6733b;
+        }
+
+        .btn-full-reset {
+            background-color: #cc3333;
+        }
+        .btn-full-reset:hover {
+            background-color: #ff4d4d;
+        }
+
+        /* メインコンテナ構造 */
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .section {
+            width: 100%;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        /* 動的テーマクラス */
+        .section-attacker {
+            background-color: var(--attack-bg);
+            border: 2px solid var(--attack-accent);
+        }
+
+        .section-defender {
+            background-color: var(--defense-bg);
+            border: 2px solid var(--defense-accent);
+        }
+
+        .section-title {
+            font-size: 1.2rem;
+            margin-bottom: 12px;
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .section-attacker .section-title {
+            color: var(--attack-accent);
+        }
+
+        .section-defender .section-title {
+            color: var(--defense-accent);
+        }
+
+        /* 前列バフ機能用スタイル */
+        .buff-container {
+            text-align: center;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.08);
+            padding: 6px;
+            border-radius: 6px;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            flex-wrap: wrap;
+        }
+        .buff-lbl {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #ccc;
+        }
+        .buff-val {
+            color: #10b981;
+            font-weight: bold;
+        }
+        button.btn-buff {
+            background-color: #10b981;
+            border-color: #059669;
+        }
+        button.btn-buff:hover {
+            background-color: #059669;
+        }
+
+        /* 2x3 グリッドレイアウト */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .row-label {
+            grid-column: span 3;
+            font-size: 0.85rem;
+            color: #aaa;
+            margin-top: 4px;
+            margin-bottom: 2px;
+            font-weight: bold;
+            text-align: center;
+            background: rgba(255,255,255,0.05);
+            padding: 2px 0;
+            border-radius: 4px;
+        }
+
+        /* カードデザイン */
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 8px;
+            border: 1px solid #444;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+
+        /* VGサークルの強調表示 */
+        .card-vg {
+            border: 1px dashed #ffcc00;
+            background: linear-gradient(180deg, #1e1e1e 0%, #292518 100%);
+        }
+        .card-vg .card-name {
+            color: #ffcc00 !important;
+        }
+
+        .card-name {
+            font-size: 0.8rem;
+            color: #bbb;
+            margin-bottom: 3px;
+            font-weight: bold;
+        }
+
+        .card-power {
+            font-size: 40px;
+            color: var(--power-color);
+            font-weight: bold;
+            margin: 4px 0;
+            text-shadow: 0 0 8px rgba(255, 51, 51, 0.3);
+            line-height: 1;
+        }
+
+        .btn-group {
+            display: flex;
+            width: 100%;
+            gap: 3px;
+            margin-bottom: 5px;
+        }
+
+        .btn-group-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            width: 100%;
+            gap: 3px;
+        }
+
+        button.action-btn {
+            background-color: var(--btn-bg);
+            color: white;
+            border: 1px solid #555;
+            padding: 5px 2px;
+            font-size: 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.1s;
+            flex: 1;
+        }
+
+        button.action-btn:hover {
+            background-color: var(--btn-hover);
+            border-color: #777;
+        }
+
+        button.btn-g {
+            background-color: #2b3a4a;
+        }
+        button.btn-g:hover {
+            background-color: #3b4e63;
+        }
+
+        /* ★選択中グレードのハイライト用スタイル */
+        button.btn-g.active-grade {
+            background-color: #ffcc00;
+            color: #000;
+            border-color: #ffcc00;
+        }
+        button.btn-g.active-grade:hover {
+            background-color: #e6b800;
+        }
+        
+        .card-footer-btns {
+            display: flex;
+            gap: 3px;
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .btn-clear-add {
+            background-color: #443322;
+            color: #ffcc99;
+            font-size: 0.7rem;
+            padding: 3px 2px;
+            border-radius: 3px;
+            border: none;
+            cursor: pointer;
+            flex: 1;
+            font-weight: bold;
+            text-align: center;
+        }
+        .btn-clear-add:hover {
+            background-color: #664422;
+        }
+
+        .btn-clear-all {
+            background-color: #442222;
+            color: #ff9999;
+            font-size: 0.7rem;
+            padding: 3px 2px;
+            border-radius: 3px;
+            border: none;
+            cursor: pointer;
+            flex: 1;
+            font-weight: bold;
+            text-align: center;
+        }
+        .btn-clear-all:hover {
+            background-color: #663333;
+        }
+
+        /* 中央コントロール＆結果表示セクション */
+        .control-panel {
+            background-color: var(--neutral-bg);
+            border: 2px solid #555;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .turn-switch-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .btn-switch {
+            background: linear-gradient(135deg, #e65c00 0%, #f9d423 100%);
+            color: #000;
+            border: none;
+            padding: 10px 24px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(230, 92, 0, 0.4);
+            transition: all 0.2s;
+        }
+
+        .btn-switch:hover {
+            transform: scale(1.03);
+            box-shadow: 0 6px 12px rgba(230, 92, 0, 0.6);
+        }
+
+        .status-badge {
+            font-size: 1.1rem;
+            font-weight: bold;
+            padding: 6px 15px;
+            border-radius: 5px;
+            background-color: #111;
+            border: 1px solid #444;
+        }
+        .status-badge span {
+            color: var(--attack-accent);
+        }
+
+        /* 結果表示エリア */
+        .results-container {
+            width: 100%;
+            background-color: rgba(0,0,0,0.5);
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid #444;
+        }
+
+        .results-title {
+            font-size: 1rem;
+            margin-bottom: 8px;
+            border-bottom: 1px solid #555;
+            padding-bottom: 3px;
+            color: #ccc;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .result-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .result-box {
+            background: rgba(255,255,255,0.02);
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .result-col-name {
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 3px;
+            color: #eee;
+        }
+
+        .result-val {
+            font-size: 0.85rem;
+            margin: 2px 0;
+        }
+        .result-val span {
+            font-weight: bold;
+        }
+        .val-power {
+            color: #ff6666;
+            font-size: 1rem;
+        }
+        .val-guard {
+            color: #ffcc00;
+            font-size: 1.2rem;
+            display: block;
+            margin-top: 1px;
+        }
+
+        /* レスポンシブ対応 (モバイル表示) */
+        @media (max-width: 650px) {
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+            .row-label {
+                grid-column: span 1 !important;
+            }
+            .result-grid {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+            .header-buttons {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .btn-reset {
+                flex: 1;
+                text-align: center;
+                font-size: 0.75rem;
+                padding: 8px 4px;
+            }
+            .turn-switch-container {
+                flex-direction: column;
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>ヴァンガード パワー計算ツール</h1>
+        <div class="header-buttons">
+            <button class="btn-reset btn-reset-add" onclick="resetAllAddPower()">パワー加算のみ一括リセット</button>
+            <button class="btn-reset btn-full-reset" onclick="fullResetAll()">盤面完全リセット</button>
+        </div>
+    </header>
+
+    <main class="main-container">
+        
+        <!-- プレイヤー1面 (上側・対面配置のため後列→前列の順) -->
+        <section id="section-p1" class="section">
+            <div id="title-p1" class="section-title">プレイヤー 1</div>
+
+            <div class="grid-container">
+                <div class="row-label">後列</div>
+                <!-- P1 後左 (RG) -->
+                <div class="card" id="p1-back-left">
+                    <div class="card-name">後左 (RG)</div>
+                    <div class="card-power" id="p-p1-back-left">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p1', 'back-left', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-left', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-left', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-left', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p1', 'back-left', 1000)">+1k</button><button class="action-btn" onclick="addPower('p1', 'back-left', 2000)">+2k</button><button class="action-btn" onclick="addPower('p1', 'back-left', 5000)">+5k</button><button class="action-btn" onclick="addPower('p1', 'back-left', 10000)">+10k</button></div>
+                    <div class="btn-group"><button class="action-btn" id="boost-p1-back-left" onclick="toggleBoost('p1', 'back-left')" style="background-color: #2e7d32; width: 100%;">ブースト: ON</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p1', 'back-left')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p1', 'back-left')">消去</button></div>
+                </div>
+                <!-- P1 後中 (RG) -->
+                <div class="card" id="p1-back-center">
+                    <div class="card-name">後中 (RG)</div>
+                    <div class="card-power" id="p-p1-back-center">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p1', 'back-center', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-center', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-center', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-center', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p1', 'back-center', 1000)">+1k</button><button class="action-btn" onclick="addPower('p1', 'back-center', 2000)">+2k</button><button class="action-btn" onclick="addPower('p1', 'back-center', 5000)">+5k</button><button class="action-btn" onclick="addPower('p1', 'back-center', 10000)">+10k</button></div>
+                    <div class="btn-group"><button class="action-btn" id="boost-p1-back-center" onclick="toggleBoost('p1', 'back-center')" style="background-color: #2e7d32; width: 100%;">ブースト: ON</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p1', 'back-center')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p1', 'back-center')">消去</button></div>
+                </div>
+                <!-- P1 後右 (RG) -->
+                <div class="card" id="p1-back-right">
+                    <div class="card-name">後右 (RG)</div>
+                    <div class="card-power" id="p-p1-back-right">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p1', 'back-right', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-right', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-right', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p1', 'back-right', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p1', 'back-right', 1000)">+1k</button><button class="action-btn" onclick="addPower('p1', 'back-right', 2000)">+2k</button><button class="action-btn" onclick="addPower('p1', 'back-right', 5000)">+5k</button><button class="action-btn" onclick="addPower('p1', 'back-right', 10000)">+10k</button></div>
+                    <div class="btn-group"><button class="action-btn" id="boost-p1-back-right" onclick="toggleBoost('p1', 'back-right')" style="background-color: #2e7d32; width: 100%;">ブースト: ON</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p1', 'back-right')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p1', 'back-right')">消去</button></div>
+                </div>
+
+                <div class="row-label">前列</div>
+                <!-- P1 前左 (RG) -->
+                <div class="card" id="p1-front-left">
+                    <div class="card-name">前左 (RG)</div>
+                    <div class="card-power" id="p-p1-front-left">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p1', 'front-left', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-left', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-left', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-left', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p1', 'front-left', 1000)">+1k</button><button class="action-btn" onclick="addPower('p1', 'front-left', 2000)">+2k</button><button class="action-btn" onclick="addPower('p1', 'front-left', 5000)">+5k</button><button class="action-btn" onclick="addPower('p1', 'front-left', 10000)">+10k</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p1', 'front-left')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p1', 'front-left')">消去</button></div>
+                </div>
+                <!-- P1 中央 (VG) -->
+                <div class="card card-vg" id="p1-front-center">
+                    <div class="card-name">中央 (VG)</div>
+                    <div class="card-power" id="p-p1-front-center">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p1', 'front-center', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-center', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-center', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-center', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p1', 'front-center', 1000)">+1k</button><button class="action-btn" onclick="addPower('p1', 'front-center', 2000)">+2k</button><button class="action-btn" onclick="addPower('p1', 'front-center', 5000)">+5k</button><button class="action-btn" onclick="addPower('p1', 'front-center', 10000)">+10k</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p1', 'front-center')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p1', 'front-center')">消去</button></div>
+                </div>
+                <!-- P1 前右 (RG) -->
+                <div class="card" id="p1-front-right">
+                    <div class="card-name">前右 (RG)</div>
+                    <div class="card-power" id="p-p1-front-right">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p1', 'front-right', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-right', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-right', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p1', 'front-right', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p1', 'front-right', 1000)">+1k</button><button class="action-btn" onclick="addPower('p1', 'front-right', 2000)">+2k</button><button class="action-btn" onclick="addPower('p1', 'front-right', 5000)">+5k</button><button class="action-btn" onclick="addPower('p1', 'front-right', 10000)">+10k</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p1', 'front-right')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p1', 'front-right')">消去</button></div>
+                </div>
+            </div>
+
+            <!-- P1 前列パワーアップ・個別リセット -->
+            <div class="buff-container" style="margin-top: 12px; margin-bottom: 0;">
+                <span class="buff-lbl">前列一括パワープラス: <span id="p1-front-buff-val" class="buff-val">+0</span></span>
+                <button class="action-btn btn-buff" onclick="addFrontBuff('p1', 1000)">+1k</button>
+                <button class="action-btn btn-buff" onclick="addFrontBuff('p1', 5000)">+5k</button>
+                <button class="action-btn btn-buff" onclick="addFrontBuff('p1', 10000)">+10k</button>
+                <button class="action-btn" style="background-color: #555;" onclick="clearFrontBuff('p1')">バフクリア</button>
+                <button class="action-btn" style="background-color: #cc6633; margin-left: auto;" onclick="resetPlayer('p1')">P1パワーリセット</button>
+            </div>
+        </section>
+
+        <!-- 中央コントロール＆結果表示パネル -->
+        <section class="control-panel">
+            <div class="turn-switch-container">
+                <button class="btn-switch" onclick="switchAttacker()">⚔️ 攻防を切り替える</button>
+                <div class="status-badge">現在：<span id="attacker-status">-</span> 攻撃中</div>
+            </div>
+            
+            <div class="results-container">
+                <div class="results-title">⚔️ 防御側VGへの戦闘要求値 🛡️</div>
+                <div class="result-grid">
+                    <div class="result-box">
+                        <div class="result-col-name">左ライン (Left)</div>
+                        <div class="result-val">パワー: <span id="res-power-left" class="val-power">0</span></div>
+                        <div class="result-val">要求値: <span id="res-guard-left" class="val-guard">0</span></div>
+                    </div>
+                    <div class="result-box">
+                        <div class="result-col-name">中央ライン (Center)</div>
+                        <div class="result-val">パワー: <span id="res-power-center" class="val-power">0</span></div>
+                        <div class="result-val">要求値: <span id="res-guard-center" class="val-guard">0</span></div>
+                    </div>
+                    <div class="result-box">
+                        <div class="result-col-name">右ライン (Right)</div>
+                        <div class="result-val">パワー: <span id="res-power-right" class="val-power">0</span></div>
+                        <div class="result-val">要求値: <span id="res-guard-right" class="val-guard">0</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- プレイヤー2面 (下側・通常の配置前列→後列の順) -->
+        <section id="section-p2" class="section">
+            <div id="title-p2" class="section-title">プレイヤー 2</div>
+            
+            <!-- P2 前列へのパワーアップ・個別リセット -->
+            <div class="buff-container">
+                <span class="buff-lbl">前列一括パワープラス: <span id="p2-front-buff-val" class="buff-val">+0</span></span>
+                <button class="action-btn btn-buff" onclick="addFrontBuff('p2', 1000)">+1k</button>
+                <button class="action-btn btn-buff" onclick="addFrontBuff('p2', 5000)">+5k</button>
+                <button class="action-btn btn-buff" onclick="addFrontBuff('p2', 10000)">+10k</button>
+                <button class="action-btn" style="background-color: #555;" onclick="clearFrontBuff('p2')">バフクリア</button>
+                <button class="action-btn" style="background-color: #cc6633; margin-left: auto;" onclick="resetPlayer('p2')">P2パワーリセット</button>
+            </div>
+
+            <div class="grid-container">
+                <div class="row-label">前列</div>
+                <!-- P2 前左 (RG) -->
+                <div class="card" id="p2-front-left">
+                    <div class="card-name">前左 (RG)</div>
+                    <div class="card-power" id="p-p2-front-left">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p2', 'front-left', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-left', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-left', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-left', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p2', 'front-left', 1000)">+1k</button><button class="action-btn" onclick="addPower('p2', 'front-left', 2000)">+2k</button><button class="action-btn" onclick="addPower('p2', 'front-left', 5000)">+5k</button><button class="action-btn" onclick="addPower('p2', 'front-left', 10000)">+10k</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p2', 'front-left')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p2', 'front-left')">消去</button></div>
+                </div>
+                <!-- P2 中央 (VG) -->
+                <div class="card card-vg" id="p2-front-center">
+                    <div class="card-name">中央 (VG)</div>
+                    <div class="card-power" id="p-p2-front-center">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p2', 'front-center', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-center', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-center', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-center', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p2', 'front-center', 1000)">+1k</button><button class="action-btn" onclick="addPower('p2', 'front-center', 2000)">+2k</button><button class="action-btn" onclick="addPower('p2', 'front-center', 5000)">+5k</button><button class="action-btn" onclick="addPower('p2', 'front-center', 10000)">+10k</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p2', 'front-center')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p2', 'front-center')">消去</button></div>
+                </div>
+                <!-- P2 前右 (RG) -->
+                <div class="card" id="p2-front-right">
+                    <div class="card-name">前右 (RG)</div>
+                    <div class="card-power" id="p-p2-front-right">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p2', 'front-right', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-right', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-right', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p2', 'front-right', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p2', 'front-right', 1000)">+1k</button><button class="action-btn" onclick="addPower('p2', 'front-right', 2000)">+2k</button><button class="action-btn" onclick="addPower('p2', 'front-right', 5000)">+5k</button><button class="action-btn" onclick="addPower('p2', 'front-right', 10000)">+10k</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p2', 'front-right')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p2', 'front-right')">消去</button></div>
+                </div>
+
+                <div class="row-label">後列</div>
+                <!-- P2 後左 (RG) -->
+                <div class="card" id="p2-back-left">
+                    <div class="card-name">後左 (RG)</div>
+                    <div class="card-power" id="p-p2-back-left">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p2', 'back-left', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-left', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-left', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-left', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p2', 'back-left', 1000)">+1k</button><button class="action-btn" onclick="addPower('p2', 'back-left', 2000)">+2k</button><button class="action-btn" onclick="addPower('p2', 'back-left', 5000)">+5k</button><button class="action-btn" onclick="addPower('p2', 'back-left', 10000)">+10k</button></div>
+                    <div class="btn-group"><button class="action-btn" id="boost-p2-back-left" onclick="toggleBoost('p2', 'back-left')" style="background-color: #2e7d32; width: 100%;">ブースト: ON</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p2', 'back-left')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p2', 'back-left')">消去</button></div>
+                </div>
+                <!-- P2 後中 (RG) -->
+                <div class="card" id="p2-back-center">
+                    <div class="card-name">後中 (RG)</div>
+                    <div class="card-power" id="p-p2-back-center">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p2', 'back-center', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-center', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-center', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-center', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p2', 'back-center', 1000)">+1k</button><button class="action-btn" onclick="addPower('p2', 'back-center', 2000)">+2k</button><button class="action-btn" onclick="addPower('p2', 'back-center', 5000)">+5k</button><button class="action-btn" onclick="addPower('p2', 'back-center', 10000)">+10k</button></div>
+                    <div class="btn-group"><button class="action-btn" id="boost-p2-back-center" onclick="toggleBoost('p2', 'back-center')" style="background-color: #2e7d32; width: 100%;">ブースト: ON</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p2', 'back-center')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p2', 'back-center')">消去</button></div>
+                </div>
+                <!-- P2 後右 (RG) -->
+                <div class="card" id="p2-back-right">
+                    <div class="card-name">後右 (RG)</div>
+                    <div class="card-power" id="p-p2-back-right">0</div>
+                    <div class="btn-group"><button class="action-btn btn-g" onclick="setBase('p2', 'back-right', 0, 'G0')">G0</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-right', 8000, 'G1')">G1</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-right', 10000, 'G2')">G2</button><button class="action-btn btn-g" onclick="setBase('p2', 'back-right', 13000, 'G3')">G3</button></div>
+                    <div class="btn-group-grid"><button class="action-btn" onclick="addPower('p2', 'back-right', 1000)">+1k</button><button class="action-btn" onclick="addPower('p2', 'back-right', 2000)">+2k</button><button class="action-btn" onclick="addPower('p2', 'back-right', 5000)">+5k</button><button class="action-btn" onclick="addPower('p2', 'back-right', 10000)">+10k</button></div>
+                    <div class="btn-group"><button class="action-btn" id="boost-p2-back-right" onclick="toggleBoost('p2', 'back-right')" style="background-color: #2e7d32; width: 100%;">ブースト: ON</button></div>
+                    <div class="card-footer-btns"><button class="btn-clear-add" onclick="clearAddPower('p2', 'back-right')">+リセ</button><button class="btn-clear-all" onclick="clearCard('p2', 'back-right')">消去</button></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const board = {
+            p1: {
+                frontBuff: 0,
+                'front-left':   { basePower: 0, addPower: 0, currentPower: 0 },
+                'front-center': { basePower: 0, addPower: 0, currentPower: 0 },
+                'front-right':  { basePower: 0, addPower: 0, currentPower: 0 },
+                'back-left':    { basePower: 0, addPower: 0, currentPower: 0, boostActive: true },
+                'back-center':  { basePower: 0, addPower: 0, currentPower: 0, boostActive: true },
+                'back-right':   { basePower: 0, addPower: 0, currentPower: 0, boostActive: true }
+            },
+            p2: {
+                frontBuff: 0,
+                'front-left':   { basePower: 0, addPower: 0, currentPower: 0 },
+                'front-center': { basePower: 0, addPower: 0, currentPower: 0 },
+                'front-right':  { basePower: 0, addPower: 0, currentPower: 0 },
+                'back-left':    { basePower: 0, addPower: 0, currentPower: 0, boostActive: true },
+                'back-center':  { basePower: 0, addPower: 0, currentPower: 0, boostActive: true },
+                'back-right':   { basePower: 0, addPower: 0, currentPower: 0, boostActive: true }
+            }
+        };
+
+        let activeAttacker = 'p1';
+
+        function updateCardDisplay(player, position) {
+            const unit = board[player][position];
+            if (unit.basePower === 0 && !document.getElementById(`${player}-${position}`).querySelector('.active-grade')) {
+                // 完全にグレード未選択（消去状態）の時のみ0固定
+                unit.currentPower = 0;
+            } else {
+                unit.currentPower = unit.basePower + unit.addPower;
+                if (position.startsWith('front')) {
+                    unit.currentPower += board[player].frontBuff;
+                }
+            }
+            document.getElementById(`p-${player}-${position}`).innerText = unit.currentPower;
+        }
+
+        function addFrontBuff(player, value) {
+            board[player].frontBuff += value;
+            document.getElementById(`${player}-front-buff-val`).innerText = `+${board[player].frontBuff}`;
+            updateCardDisplay(player, 'front-left');
+            updateCardDisplay(player, 'front-center');
+            updateCardDisplay(player, 'front-right');
+            calculateAll();
+        }
+
+        function clearFrontBuff(player) {
+            board[player].frontBuff = 0;
+            document.getElementById(`${player}-front-buff-val`).innerText = `+0`;
+            updateCardDisplay(player, 'front-left');
+            updateCardDisplay(player, 'front-center');
+            updateCardDisplay(player, 'front-right');
+            calculateAll();
+        }
+
+        // ★グレード選択時の処理（選択ボタンのハイライト連動）
+        function setBase(player, position, power, grade) {
+            board[player][position].basePower = power;
+            
+            const cardEl = document.getElementById(`${player}-${position}`);
+            if (cardEl) {
+                const gButtons = cardEl.querySelectorAll('.btn-g');
+                gButtons.forEach(btn => {
+                    if (btn.innerText === grade) {
+                        btn.classList.add('active-grade');
+                    } else {
+                        btn.classList.remove('active-grade');
+                    }
+                });
+            }
+
+            updateCardDisplay(player, position);
+            calculateAll();
+        }
+
+        // ハイライトを消去するヘルパー関数
+        function clearGradeHighlight(player, position) {
+            const cardEl = document.getElementById(`${player}-${position}`);
+            if (cardEl) {
+                const gButtons = cardEl.querySelectorAll('.btn-g');
+                gButtons.forEach(btn => btn.classList.remove('active-grade'));
+            }
+        }
+
+        function addPower(player, position, value) {
+            board[player][position].addPower += value;
+            updateCardDisplay(player, position);
+            calculateAll();
+        }
+
+        function clearAddPower(player, position) {
+            board[player][position].addPower = 0;
+            updateCardDisplay(player, position);
+            calculateAll();
+        }
+
+        function clearCard(player, position) {
+            board[player][position].basePower = 0;
+            board[player][position].addPower = 0;
+            if (position.startsWith('back')) {
+                resetBoostState(player, position);
+            }
+            clearGradeHighlight(player, position);
+            updateCardDisplay(player, position);
+            calculateAll();
+        }
+
+        function toggleBoost(player, position) {
+            const unit = board[player][position];
+            unit.boostActive = !unit.boostActive;
+            const btn = document.getElementById(`boost-${player}-${position}`);
+            if (unit.boostActive) {
+                btn.innerText = "ブースト: ON";
+                btn.style.backgroundColor = "#2e7d32";
+            } else {
+                btn.innerText = "ブースト: OFF";
+                btn.style.backgroundColor = "#555";
+            }
+            calculateAll();
+        }
+
+        function resetBoostState(player, position) {
+            board[player][position].boostActive = true;
+            const btn = document.getElementById(`boost-${player}-${position}`);
+            if (btn) {
+                btn.innerText = "ブースト: ON";
+                btn.style.backgroundColor = "#2e7d32";
+            }
+        }
+
+        function resetPlayer(player) {
+            board[player].frontBuff = 0;
+            document.getElementById(`${player}-front-buff-val`).innerText = `+0`;
+
+            for (let pos in board[player]) {
+                if (pos === 'frontBuff') continue;
+                board[player][pos].addPower = 0;
+                if (pos.startsWith('back')) {
+                    resetBoostState(player, pos);
+                }
+                updateCardDisplay(player, pos);
+            }
+            calculateAll();
+        }
+
+        function resetAllAddPower() {
+            for (let player in board) {
+                for (let pos in board[player]) {
+                    if (pos === 'frontBuff') continue;
+                    board[player][pos].addPower = 0;
+                    if (pos.startsWith('back')) {
+                        resetBoostState(player, pos);
+                    }
+                    updateCardDisplay(player, pos);
+                }
+            }
+            calculateAll();
+        }
+
+        function fullResetAll() {
+            for (let player in board) {
+                board[player].frontBuff = 0;
+                document.getElementById(`${player}-front-buff-val`).innerText = `+0`;
+                for (let pos in board[player]) {
+                    if (pos === 'frontBuff') continue;
+                    board[player][pos].basePower = 0;
+                    board[player][pos].addPower = 0;
+                    if (pos.startsWith('back')) {
+                        resetBoostState(player, pos);
+                    }
+                    clearGradeHighlight(player, pos);
+                    updateCardDisplay(player, pos);
+                }
+            }
+            calculateAll();
+        }
+
+        function switchAttacker() {
+            activeAttacker = (activeAttacker === 'p1') ? 'p2' : 'p1';
+            calculateAll();
+        }
+
+        function calcGuardRequirement(attack, defense) {
+            const diff = attack - defense;
+            if (diff < 0) return 0;
+            return (Math.floor(diff / 5000) + 1) * 5000;
+        }
+
+        function getColumnPower(player, frontPos, backPos) {
+            const front = board[player][frontPos].currentPower;
+            const backUnit = board[player][backPos];
+            const back = (backUnit.boostActive !== false) ? backUnit.currentPower : 0;
+            return (front === 0) ? 0 : (front + back);
+        }
+
+        function calculateAll() {
+            const attacker = activeAttacker;
+            const defender = (activeAttacker === 'p1') ? 'p2' : 'p1';
+
+            const defenseVgPower = board[defender]['front-center'].currentPower;
+
+            const leftPower   = getColumnPower(attacker, 'front-left', 'back-left');
+            const centerPower = getColumnPower(attacker, 'front-center', 'back-center');
+            const rightPower  = getColumnPower(attacker, 'front-right', 'back-right');
+
+            const leftGuard   = calcGuardRequirement(leftPower, defenseVgPower);
+            const centerGuard = calcGuardRequirement(centerPower, defenseVgPower);
+            const rightGuard  = calcGuardRequirement(rightPower, defenseVgPower);
+
+            document.getElementById('res-power-left').innerText = leftPower;
+            document.getElementById('res-guard-left').innerText = leftGuard;
+
+            document.getElementById('res-power-center').innerText = centerPower;
+            document.getElementById('res-guard-center').innerText = centerGuard;
+
+            document.getElementById('res-power-right').innerText = rightPower;
+            document.getElementById('res-guard-right').innerText = rightGuard;
+
+            const displayNames = { p1: 'プレイヤー 1', p2: 'プレイヤー 2' };
+            document.getElementById('attacker-status').innerText = displayNames[attacker];
+
+            const secP1 = document.getElementById('section-p1');
+            const secP2 = document.getElementById('section-p2');
+            const titleP1 = document.getElementById('title-p1');
+            const titleP2 = document.getElementById('title-p2');
+
+            if (attacker === 'p1') {
+                secP1.className = 'section section-attacker';
+                secP2.className = 'section section-defender';
+                titleP1.innerText = 'プレイヤー 1 (攻撃側 ⚔️)';
+                titleP2.innerText = 'プレイヤー 2 (防御側 🛡️)';
+            } else {
+                secP1.className = 'section section-defender';
+                secP2.className = 'section section-attacker';
+                titleP1.innerText = 'プレイヤー 1 (防御側 🛡️)';
+                titleP2.innerText = 'プレイヤー 2 (攻撃側 ⚔️)';
+            }
+        }
+
+        window.onload = function() {
+            for (let player in board) {
+                document.getElementById(`${player}-front-buff-val`).innerText = `+${board[player].frontBuff}`;
+                for (let pos in board[player]) {
+                    if (pos !== 'frontBuff') {
+                        updateCardDisplay(player, pos);
+                    }
+                }
+            }
+            calculateAll();
+        };
+    </script>
+</body>
+</html>
