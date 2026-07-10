@@ -804,6 +804,25 @@
 
         function switchAttacker() {
             activeAttacker = (activeAttacker === 'p1') ? 'p2' : 'p1';
+            // 切替時に一時バフ（加算パワー・前列バフ）をリセット
+            resetTemporaryBuffs();
+        }
+
+        // 攻防切替時に両プレイヤーの一時的な加算パワーと前列バフをリセットする
+        function resetTemporaryBuffs() {
+            for (let player in board) {
+                // 前列バフをリセットして表示を更新
+                board[player].frontBuff = 0;
+                const fbEl = document.getElementById(`${player}-front-buff-val`);
+                if (fbEl) fbEl.innerText = `+0`;
+
+                // 各ユニットの addPower をリセットして表示を更新
+                for (let pos in board[player]) {
+                    if (pos === 'frontBuff') continue;
+                    board[player][pos].addPower = 0;
+                    updateCardDisplay(player, pos);
+                }
+            }
             calculateAll();
         }
 
@@ -861,6 +880,51 @@
                 secP2.className = 'section section-attacker';
                 titleP1.innerText = 'プレイヤー 1 (防御側 🛡️)';
                 titleP2.innerText = 'プレイヤー 2 (攻撃側 ⚔️)';
+            }
+
+            // OBS表示用データを常に作成して保存する
+            const p1Left = getColumnPower('p1', 'front-left', 'back-left');
+            const p1Center = getColumnPower('p1', 'front-center', 'back-center');
+            const p1Right = getColumnPower('p1', 'front-right', 'back-right');
+
+            const p2Left = getColumnPower('p2', 'front-left', 'back-left');
+            const p2Center = getColumnPower('p2', 'front-center', 'back-center');
+            const p2Right = getColumnPower('p2', 'front-right', 'back-right');
+
+            // 要求値は両方向で算出しておく（p1が攻撃側の場合とp2が攻撃側の場合）
+            const leftGuardForP1 = calcGuardRequirement(p1Left, board['p2']['front-center'].currentPower);
+            const centerGuardForP1 = calcGuardRequirement(p1Center, board['p2']['front-center'].currentPower);
+            const rightGuardForP1 = calcGuardRequirement(p1Right, board['p2']['front-center'].currentPower);
+
+            const leftGuardForP2 = calcGuardRequirement(p2Left, board['p1']['front-center'].currentPower);
+            const centerGuardForP2 = calcGuardRequirement(p2Center, board['p1']['front-center'].currentPower);
+            const rightGuardForP2 = calcGuardRequirement(p2Right, board['p1']['front-center'].currentPower);
+
+            const obsDisplay = {
+                left:  { p1Power: p1Left,  p2Power: p2Left },
+                center:{ p1Power: p1Center,p2Power: p2Center },
+                right: { p1Power: p1Right, p2Power: p2Right },
+                guards: {
+                    p1: { left: leftGuardForP1, center: centerGuardForP1, right: rightGuardForP1 },
+                    p2: { left: leftGuardForP2, center: centerGuardForP2, right: rightGuardForP2 }
+                }
+            };
+
+            // 互換性のため、現在の攻撃側に対応する単一の guard 値も追加しておく
+            const currentAttacker = activeAttacker === 'p2' ? 'p2' : 'p1';
+            obsDisplay.left.guard = (currentAttacker === 'p1') ? leftGuardForP1 : leftGuardForP2;
+            obsDisplay.center.guard = (currentAttacker === 'p1') ? centerGuardForP1 : centerGuardForP2;
+            obsDisplay.right.guard = (currentAttacker === 'p1') ? rightGuardForP1 : rightGuardForP2;
+
+            // 攻撃側情報を追加
+            obsDisplay.attacker = activeAttacker;
+
+            try {
+                localStorage.setItem('obs_display', JSON.stringify(obsDisplay));
+                // 攻防フラグを個別キーでも保持（OBS側のフォールバック用）
+                localStorage.setItem('obs_attacker', attacker);
+            } catch (e) {
+                // 無視：ローカルストレージが利用不可の場合
             }
         }
 

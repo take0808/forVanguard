@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>OBS Display</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <style>
+        body {
+            background-color: transparent;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #result-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            font-family: 'Arial', sans-serif;
+            font-weight: bold;
+            color: #ffffff;
+        }
+        .column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        .column-label {
+            font-size: 32px;
+            color: #ffdd00;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px #000;
+        }
+        .power-value {
+            font-size: 64px;
+            color: #ff6666;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000,
+                         2px -2px 0 #000, -2px 2px 0 #000;
+            line-height: 1;
+            display: inline-block;
+        }
+        .guard-value {
+            font-size: 48px;
+            color: #88ccff;
+            font-weight: bold;
+            text-shadow: 2px 2px 0 #000, -2px -2px 0 #000,
+                         2px -2px 0 #000, -2px 2px 0 #000;
+            line-height: 1;
+        }
+        .divider {
+            font-size: 40px;
+            color: #cccccc;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="result-container">
+        <div class="column">
+            <div class="column-label">左</div>
+            <div class="power-value" id="left-p1">0</div>
+            <div class="guard-value" id="left-guard">0</div>
+            <div class="power-value" id="left-p2">0</div>
+        </div>
+        <div class="column">
+            <div class="column-label">中</div>
+            <div class="power-value" id="center-p1">0</div>
+            <div class="guard-value" id="center-guard">0</div>
+            <div class="power-value" id="center-p2">0</div>
+        </div>
+        <div class="column">
+            <div class="column-label">右</div>
+            <div class="power-value" id="right-p1">0</div>
+            <div class="guard-value" id="right-guard">0</div>
+            <div class="power-value" id="right-p2">0</div>
+        </div>
+    </div>
+
+    <script>
+        // GSAP 用の数値オブジェクト（アニメーション管理）
+        const scores = {
+            leftP1:  { value: 0, el: document.getElementById('left-p1') },
+            leftP2:  { value: 0, el: document.getElementById('left-p2') },
+            centerP1:{ value: 0, el: document.getElementById('center-p1') },
+            centerP2:{ value: 0, el: document.getElementById('center-p2') },
+            rightP1: { value: 0, el: document.getElementById('right-p1') },
+            rightP2: { value: 0, el: document.getElementById('right-p2') }
+        };
+
+        function animateNumber(key, newValue) {
+            const obj = scores[key];
+            if (!obj || !obj.el) return;
+            const parsed = Number(newValue) || 0;
+            if (obj.value === parsed) return;
+
+            if (window.gsap) {
+                const startVal = obj.value;
+                const increasing = parsed > startVal;
+
+                // 既存のツイーンがあれば値を更新だけする（スムーズに終点を更新）
+                if (obj._tween && obj._tween.isActive && obj._tween.isActive()) {
+                    try {
+                        obj._tween.updateTo({ value: parsed }, true);
+                    } catch (e) {
+                        // fallback: kill and recreate
+                        obj._tween.kill();
+                        obj._tween = null;
+                    }
+                }
+
+                if (!obj._tween) {
+                    obj._tween = gsap.to(obj, {
+                        value: parsed,
+                        duration: 0.5,
+                        ease: 'power2.out',
+                        onUpdate: function() {
+                            obj.el.innerText = increasing ? Math.ceil(obj.value) : Math.floor(obj.value);
+                        },
+                        onComplete: function() {
+                            obj.el.innerText = parsed;
+                            obj.value = parsed;
+                            obj._tween = null;
+                        }
+                    });
+                }
+                // スケール演出は無効（要求により削除）
+            } else {
+                // GSAP が無ければ直接反映
+                obj.el.innerText = parsed;
+                obj.value = parsed;
+            }
+        }
+
+        function updateValues() {
+            // LocalStorageからOBS用のデータを取得
+            const currentData = localStorage.getItem('obs_display');
+            
+            if (currentData !== null) {
+                try {
+                    const data = JSON.parse(currentData);
+                    // 左（P1 / Guard / P2） - パワーのみアニメーション
+                    animateNumber('leftP1', data.left.p1Power || 0);
+                    animateNumber('leftP2', data.left.p2Power || 0);
+                    // 中
+                    animateNumber('centerP1', data.center.p1Power || 0);
+                    animateNumber('centerP2', data.center.p2Power || 0);
+                    // 右
+                    animateNumber('rightP1', data.right.p1Power || 0);
+                    animateNumber('rightP2', data.right.p2Power || 0);
+
+                    // 攻防アイコン表示（data.attacker が 'p1' または 'p2'）
+                    let attacker = data.attacker || null;
+                    if (!attacker) {
+                        const attFallback = localStorage.getItem('obs_attacker');
+                        if (attFallback) attacker = attFallback;
+                    }
+                    // ガード表示は単純化されたフィールド（data.left.guard 等）を使う
+                    document.getElementById('left-guard').innerText = (data.left && (data.left.guard !== undefined)) ? data.left.guard : 0;
+                    document.getElementById('center-guard').innerText = (data.center && (data.center.guard !== undefined)) ? data.center.guard : 0;
+                    document.getElementById('right-guard').innerText = (data.right && (data.right.guard !== undefined)) ? data.right.guard : 0;
+                } catch (e) {
+                    console.error('データ解析エラー:', e);
+                }
+            }
+        }
+
+        // 0.1秒ごとに値をチェックしてリアルタイム更新
+        setInterval(updateValues, 100);
+        
+        // 初期表示
+        updateValues();
+    </script>
+</body>
+</html>
