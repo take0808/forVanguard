@@ -138,43 +138,44 @@
         }
 
         function updateValues() {
-            // LocalStorageからOBS用のデータを取得
-            const currentData = localStorage.getItem('obs_display');
-            
-            if (currentData !== null) {
-                try {
-                    const data = JSON.parse(currentData);
-                    // 左（P1 / Guard / P2） - パワーのみアニメーション
-                    animateNumber('leftP1', data.left.p1Power || 0);
-                    animateNumber('leftP2', data.left.p2Power || 0);
-                    // 中
-                    animateNumber('centerP1', data.center.p1Power || 0);
-                    animateNumber('centerP2', data.center.p2Power || 0);
-                    // 右
-                    animateNumber('rightP1', data.right.p1Power || 0);
-                    animateNumber('rightP2', data.right.p2Power || 0);
-
-                    // 攻防アイコン表示（data.attacker が 'p1' または 'p2'）
-                    let attacker = data.attacker || null;
-                    if (!attacker) {
-                        const attFallback = localStorage.getItem('obs_attacker');
-                        if (attFallback) attacker = attFallback;
-                    }
-                    // ガード表示は単純化されたフィールド（data.left.guard 等）を使う
-                    document.getElementById('left-guard').innerText = (data.left && (data.left.guard !== undefined)) ? data.left.guard : 0;
-                    document.getElementById('center-guard').innerText = (data.center && (data.center.guard !== undefined)) ? data.center.guard : 0;
-                    document.getElementById('right-guard').innerText = (data.right && (data.right.guard !== undefined)) ? data.right.guard : 0;
-                } catch (e) {
-                    console.error('データ解析エラー:', e);
-                }
+            // 非推奨：互換性のため残すが、event-driven を優先します。
+            try {
+                const raw = localStorage.getItem('obs_display');
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                handleData(data);
+            } catch (e) {
+                console.error('updateValues error:', e);
             }
         }
 
-        // 0.1秒ごとに値をチェックしてリアルタイム更新
-        setInterval(updateValues, 100);
-        
-        // 初期表示
+        // 初回読み込み（同期表示）
         updateValues();
+
+        // イベント駆動：BroadcastChannel と storage イベントの両方に対応
+        try {
+            const bc = new BroadcastChannel('obs_channel');
+            bc.onmessage = (ev) => {
+                if (!ev || !ev.data) return;
+                if (ev.data.type === 'obs_update' && ev.data.payload) {
+                    handleData(ev.data.payload);
+                }
+            };
+        } catch (e) {
+            // BroadcastChannel が利用できない環境は無視
+        }
+
+        window.addEventListener('storage', (e) => {
+            if (!e) return;
+            if (e.key === 'obs_display') {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem('obs_display') || 'null');
+                    if (parsed) handleData(parsed);
+                } catch (err) {
+                    console.error('storage event parse error:', err);
+                }
+            }
+        });
     </script>
 </body>
 </html>
