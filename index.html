@@ -923,14 +923,6 @@
                 localStorage.setItem('obs_display', JSON.stringify(obsDisplay));
                 // 攻防フラグを個別キーでも保持（OBS側のフォールバック用）
                 localStorage.setItem('obs_attacker', activeAttacker);
-                // BroadcastChannel で即時通知（可能な場合）
-                try {
-                    const bc = new BroadcastChannel('obs_channel');
-                    bc.postMessage({ type: 'obs_update', payload: obsDisplay });
-                    bc.close();
-                } catch (e) {
-                    // BroadcastChannel がない環境は無視
-                }
             } catch (e) {
                 // 無視：ローカルストレージが利用不可の場合
             }
